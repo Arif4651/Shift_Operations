@@ -91,14 +91,7 @@ export default function App() {
         <DataQualityPanel records={filteredRecords} />
       </main>
 
-      <footer className="dashboard-footer">
-        <p>
-          Shift Operations Analytics Dashboard · Data-driven insights for operational excellence
-        </p>
-        <p className="footer-note">
-          Built with React + TypeScript · Recharts · date-fns · PapaParse
-        </p>
-      </footer>
+
     </div>
   );
 }
