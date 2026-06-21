@@ -1,4 +1,5 @@
-import { Filter, RotateCcw, Eye, EyeOff } from 'lucide-react';
+import { useState } from 'react';
+import { Filter, RotateCcw, Eye, EyeOff, ChevronDown, Check } from 'lucide-react';
 import type { FilterState, DataQualityStatus } from '../types/shift';
 
 interface FilterPanelProps {
@@ -12,6 +13,111 @@ interface FilterPanelProps {
   onReset: () => void;
   totalRecords: number;
   filteredCount: number;
+}
+
+interface MultiSelectProps {
+  id: string;
+  label: string;
+  options: string[];
+  selectedValues: string[];
+  onChange: (values: string[]) => void;
+  placeholder?: string;
+  className?: string;
+}
+
+function MultiSelect({
+  id,
+  label,
+  options,
+  selectedValues,
+  onChange,
+  placeholder = 'Select options...',
+  className = '',
+}: MultiSelectProps) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const toggleOption = (option: string) => {
+    if (selectedValues.includes(option)) {
+      onChange(selectedValues.filter((v) => v !== option));
+    } else {
+      onChange([...selectedValues, option]);
+    }
+  };
+
+  const handleSelectAll = () => {
+    onChange(options);
+  };
+
+  const handleClearAll = () => {
+    onChange([]);
+  };
+
+  const getButtonText = () => {
+    if (selectedValues.length === 0) {
+      return placeholder;
+    }
+    if (selectedValues.length === options.length) {
+      return 'All Selected';
+    }
+    if (selectedValues.length <= 2) {
+      return selectedValues.join(', ');
+    }
+    return `${selectedValues.length} selected`;
+  };
+
+  return (
+    <div className={`filter-group multiselect-container ${className}`}>
+      <label htmlFor={id}>{label}</label>
+      <button
+        id={id}
+        type="button"
+        className="filter-select-trigger"
+        onClick={() => setIsOpen(!isOpen)}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+      >
+        <span className={`trigger-text ${selectedValues.length === 0 ? 'placeholder' : ''}`}>
+          {getButtonText()}
+        </span>
+        <ChevronDown size={16} className={`chevron-icon ${isOpen ? 'open' : ''}`} />
+      </button>
+
+      {isOpen && (
+        <>
+          <div className="multiselect-backdrop" onClick={() => setIsOpen(false)} />
+          <div className="multiselect-dropdown" role="listbox">
+            <div className="multiselect-actions">
+              <button type="button" className="multiselect-action-btn" onClick={handleSelectAll}>
+                Select All
+              </button>
+              <button type="button" className="multiselect-action-btn" onClick={handleClearAll}>
+                Clear
+              </button>
+            </div>
+            <div className="multiselect-options-list">
+              {options.map((option) => {
+                const isSelected = selectedValues.includes(option);
+                return (
+                  <div
+                    key={option}
+                    role="option"
+                    aria-selected={isSelected}
+                    className={`multiselect-option ${isSelected ? 'selected' : ''}`}
+                    onClick={() => toggleOption(option)}
+                  >
+                    <div className="multiselect-checkbox">
+                      {isSelected && <Check size={12} strokeWidth={3} />}
+                    </div>
+                    <span className="option-label">{option}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
 }
 
 export default function FilterPanel({
@@ -83,48 +189,25 @@ export default function FilterPanel({
             className="filter-input"
           />
         </div>
-        <div className="filter-group filter-group-wide">
-          <label htmlFor="filter-reasons">Activity Reason</label>
-          <select
-            id="filter-reasons"
-            multiple
-            value={filters.reasons}
-            onChange={(e) => {
-              const selected = Array.from(e.target.selectedOptions, (o) => o.value);
-              onReasonsChange(selected);
-            }}
-            className="filter-select"
-          >
-            {allReasons.map((reason) => (
-              <option key={reason} value={reason}>
-                {reason}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="filter-group">
-          <label htmlFor="filter-quality">Data Quality</label>
-          <select
-            id="filter-quality"
-            multiple
-            value={filters.qualityStatuses}
-            onChange={(e) => {
-              const selected = Array.from(
-                e.target.selectedOptions,
-                (o) => o.value as DataQualityStatus
-              );
-              onQualityStatusesChange(selected);
-            }}
-            className="filter-select"
-          >
-            {allQualityStatuses.map((status) => (
-              <option key={status} value={status}>
-                {status}
-              </option>
-            ))}
-          </select>
-        </div>
+        <MultiSelect
+          id="filter-reasons"
+          label="Activity Reason"
+          options={allReasons}
+          selectedValues={filters.reasons}
+          onChange={onReasonsChange}
+          placeholder="All Reasons"
+          className="filter-group-wide"
+        />
+        <MultiSelect
+          id="filter-quality"
+          label="Data Quality"
+          options={allQualityStatuses}
+          selectedValues={filters.qualityStatuses}
+          onChange={(statuses) => onQualityStatusesChange(statuses as DataQualityStatus[])}
+          placeholder="All Quality Statuses"
+        />
       </div>
     </div>
   );
 }
+
