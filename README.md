@@ -238,6 +238,4 @@ shift-analysis-dashboard/
 
 ---
 
-## Screenshots
 
-See the live dashboard at `http://localhost:5173` after running `npm run dev`.
