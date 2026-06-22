@@ -18,7 +18,9 @@ export type DataQualityStatus =
   | 'Invalid Timestamp'
   | 'Negative Duration'
   | 'Duration Mismatch'
-  | 'Suspicious Duration';
+  | 'Suspicious Duration'
+  | 'Malformed Date'
+  | 'Duplicate Record';
 
 /**
  * Processed shift record with validation metadata

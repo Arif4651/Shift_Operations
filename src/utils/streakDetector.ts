@@ -1,14 +1,15 @@
 import type { BreakdownStreak, ShiftRecord } from '../types/shift';
-import { format } from 'date-fns';
+import { isNonProductive } from './categoryConfig';
+import { formatUTCDate } from './dateUtils';
 
 /**
  * Detect meaningful breakdown streaks from the dataset.
  * A streak is defined as Breakdown activity occurring on 2+ consecutive calendar days.
  */
 export function findBreakdownStreaks(records: ShiftRecord[]): BreakdownStreak[] {
-  // Get valid breakdown records with parseable dates
+  // Get valid non-productive records with parseable dates
   const breakdownRecords = records.filter(
-    (r) => r.reason === 'Breakdown' && r.parsedDate !== null
+    (r) => isNonProductive(r.reason) && r.isValid && (r.parsedDate !== null || r.parsedStart !== null)
   );
 
   if (breakdownRecords.length === 0) return [];
@@ -16,12 +17,9 @@ export function findBreakdownStreaks(records: ShiftRecord[]): BreakdownStreak[] 
   // Extract unique dates (as YYYY-MM-DD strings) and sort them
   const dateSet = new Set<string>();
   for (const record of breakdownRecords) {
-    if (record.parsedDate) {
-      dateSet.add(format(record.parsedDate, 'yyyy-MM-dd'));
-    }
-    // Also try to get date from parsedStart if parsedDate is null
-    if (!record.parsedDate && record.parsedStart) {
-      dateSet.add(format(record.parsedStart, 'yyyy-MM-dd'));
+    const d = record.parsedDate || record.parsedStart;
+    if (d) {
+      dateSet.add(formatUTCDate(d));
     }
   }
 
@@ -66,11 +64,11 @@ function buildStreakInfo(dates: string[], allRecords: ShiftRecord[]): BreakdownS
   // Sum up breakdown hours for these dates
   const totalBreakdownHours = allRecords
     .filter((r) => {
-      if (r.reason !== 'Breakdown' || !r.isValid) return false;
+      if (!isNonProductive(r.reason) || !r.isValid) return false;
       const recordDate = r.parsedDate
-        ? format(r.parsedDate, 'yyyy-MM-dd')
+        ? formatUTCDate(r.parsedDate)
         : r.parsedStart
-          ? format(r.parsedStart, 'yyyy-MM-dd')
+          ? formatUTCDate(r.parsedStart)
           : null;
       return recordDate !== null && dateSet.has(recordDate);
     })

@@ -13,18 +13,22 @@ const SUSPICIOUS_DURATION_THRESHOLD = 12;
 export function validateShiftRecord(record: ShiftRecord): ShiftRecord {
   // Check for missing timestamps
   if (!record.start || !record.end) {
+    const fallbackHours = record.reportedHours > 0 ? record.reportedHours : null;
     return {
       ...record,
-      isValid: false,
+      calculatedHours: fallbackHours,
+      isValid: fallbackHours !== null,
       qualityStatus: 'Missing Timestamp',
     };
   }
 
   // Check for unparseable timestamps
   if (!record.parsedStart || !record.parsedEnd) {
+    const fallbackHours = record.reportedHours > 0 ? record.reportedHours : null;
     return {
       ...record,
-      isValid: false,
+      calculatedHours: fallbackHours,
+      isValid: fallbackHours !== null,
       qualityStatus: 'Invalid Timestamp',
     };
   }
@@ -48,7 +52,7 @@ export function validateShiftRecord(record: ShiftRecord): ShiftRecord {
     return {
       ...record,
       calculatedHours,
-      isValid: true, // Still usable but flagged
+      isValid: false, // Flagged and excluded from numeric analysis
       qualityStatus: 'Suspicious Duration',
     };
   }
@@ -60,6 +64,17 @@ export function validateShiftRecord(record: ShiftRecord): ShiftRecord {
       calculatedHours,
       isValid: true, // Use calculated hours, but flag the mismatch
       qualityStatus: 'Duration Mismatch',
+    };
+  }
+
+  // Check for malformed date
+  const isMalformedDate = record.dayDate !== '' && record.parsedDate === null;
+  if (isMalformedDate) {
+    return {
+      ...record,
+      calculatedHours,
+      isValid: true,
+      qualityStatus: 'Malformed Date',
     };
   }
 
@@ -76,7 +91,24 @@ export function validateShiftRecord(record: ShiftRecord): ShiftRecord {
  * Validate all records in a dataset.
  */
 export function validateAllRecords(records: ShiftRecord[]): ShiftRecord[] {
-  return records.map(validateShiftRecord);
+  const seenKeys = new Set<string>();
+  return records.map((record) => {
+    const validated = validateShiftRecord(record);
+    
+    // Create a unique key for duplicate checking based on key record fields
+    const key = `${validated.dayDate}|${validated.start}|${validated.end}|${validated.reportedHours}|${validated.reason}`;
+    
+    if (seenKeys.has(key)) {
+      return {
+        ...validated,
+        isValid: false, // Exclude duplicates from analysis
+        qualityStatus: 'Duplicate Record' as const,
+      };
+    }
+    
+    seenKeys.add(key);
+    return validated;
+  });
 }
 
 /**
@@ -90,6 +122,8 @@ export function getQualitySummary(records: ShiftRecord[]): Record<DataQualitySta
     'Negative Duration': 0,
     'Duration Mismatch': 0,
     'Suspicious Duration': 0,
+    'Malformed Date': 0,
+    'Duplicate Record': 0,
   };
 
   for (const record of records) {

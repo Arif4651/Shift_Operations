@@ -1,4 +1,4 @@
-import { format } from 'date-fns';
+import { formatUTCDate, formatUTCMonthDay, formatUTCLongDate, parseUTCDate } from './dateUtils';
 import type {
   ShiftRecord,
   KPISummary,
@@ -88,9 +88,9 @@ export function aggregateByDate(records: ShiftRecord[]): DailyAggregate[] {
   for (const record of validRecords) {
     // Use parsedStart date as the canonical date for the record
     const dateKey = record.parsedStart
-      ? format(record.parsedStart, 'yyyy-MM-dd')
+      ? formatUTCDate(record.parsedStart)
       : record.parsedDate
-        ? format(record.parsedDate, 'yyyy-MM-dd')
+        ? formatUTCDate(record.parsedDate)
         : null;
 
     if (!dateKey) continue;
@@ -106,7 +106,7 @@ export function aggregateByDate(records: ShiftRecord[]): DailyAggregate[] {
   return Array.from(dateMap.entries())
     .map(([date, reasons]) => ({
       date,
-      displayDate: format(new Date(date), 'MMM dd'),
+      displayDate: date,
       reasons,
       totalHours: Object.values(reasons).reduce((sum, h) => sum + h, 0),
     }))
@@ -170,7 +170,7 @@ export function generateInsights(records: ShiftRecord[]): Insight[] {
       type: 'warning',
       icon: 'AlertTriangle',
       title: 'Recurring Breakdown Pattern Detected',
-      message: `Breakdowns occurred for ${longest.days} consecutive day${longest.days > 1 ? 's' : ''} (${format(new Date(longest.startDate), 'MMM dd')} – ${format(new Date(longest.endDate), 'MMM dd')}), totalling ${longest.totalBreakdownHours} hours of downtime. Schedule a root-cause investigation and preventive maintenance review.`,
+      message: `Breakdowns occurred for ${longest.days} consecutive day${longest.days > 1 ? 's' : ''} (${formatUTCMonthDay(parseUTCDate(longest.startDate))} – ${formatUTCMonthDay(parseUTCDate(longest.endDate))}), totalling ${longest.totalBreakdownHours} hours of downtime. Schedule a root-cause investigation and preventive maintenance review.`,
       metric: `${longest.days} days`,
     });
   }
@@ -229,7 +229,7 @@ export function generateInsights(records: ShiftRecord[]): Insight[] {
         type: 'info',
         icon: 'Calendar',
         title: 'Most Disrupted Day',
-        message: `${format(new Date(worstDay.date), 'MMMM dd, yyyy')} had the highest non-productive time at ${Math.round(worstDayNonProd * 10) / 10} hours. Investigate what conditions were different on this day.`,
+        message: `${formatUTCLongDate(parseUTCDate(worstDay.date))} had the highest non-productive time at ${Math.round(worstDayNonProd * 10) / 10} hours. Investigate what conditions were different on this day.`,
         metric: `${Math.round(worstDayNonProd * 10) / 10}h lost`,
       });
     }

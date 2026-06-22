@@ -6,18 +6,18 @@
 
 /** Curated color palette for known categories */
 const CURATED_COLORS: Record<string, string> = {
-  'Training':          '#6366f1', // Indigo
-  'Power Failure':     '#f59e0b', // Amber
-  'Maintenance':       '#10b981', // Emerald
-  'Cleaning':          '#06b6d4', // Cyan
-  'Setup':             '#8b5cf6', // Violet
-  'Quality Check':     '#3b82f6', // Blue
-  'Other':             '#94a3b8', // Slate
-  'Breakdown':         '#ef4444', // Red
-  'Idle':              '#a78bfa', // Light violet
-  'Unknown Failure':   '#f43f5e', // Rose
-  'Material Shortage': '#f97316', // Orange
-  'Machine Jam':       '#e11d48', // Deep rose
+  'Breakdown':         '#c2410c',
+  'Cleaning':          '#2563eb',
+  'Idle':              '#65a30d',
+  'Machine Jam':       '#d97706',
+  'Maintenance':       '#db2777',
+  'Material Shortage': '#6366f1',
+  'Other':             '#0d9488',
+  'Power Failure':     '#78716c',
+  'Quality Check':     '#1e3a8a',
+  'Setup':             '#9a3412',
+  'Training':          '#3f6212',
+  'Unknown Failure':   '#854d0e',
 };
 
 /** Icons for known categories (lucide icon names) */
@@ -112,4 +112,6 @@ export const QUALITY_STATUS_COLORS: Record<string, string> = {
   'Negative Duration':   '#f43f5e',
   'Duration Mismatch':   '#f97316',
   'Suspicious Duration': '#a855f7',
+  'Malformed Date':      '#0ea5e9',
+  'Duplicate Record':    '#ec4899',
 };

@@ -1,6 +1,6 @@
 import { AlertTriangle, Calendar, Clock, Flame } from 'lucide-react';
-import { format } from 'date-fns';
 import type { BreakdownStreak } from '../types/shift';
+import { formatUTCMonthDay, formatUTCMonthDayYear, parseUTCDate } from '../utils/dateUtils';
 
 interface BreakdownStreakCardProps {
   streaks: BreakdownStreak[];
@@ -46,8 +46,8 @@ export default function BreakdownStreakCard({ streaks }: BreakdownStreakCardProp
             <div>
               <span className="streak-stat-value">{longest.days} consecutive days</span>
               <span className="streak-stat-label">
-                {format(new Date(longest.startDate), 'MMM dd')} –{' '}
-                {format(new Date(longest.endDate), 'MMM dd, yyyy')}
+                {formatUTCMonthDay(parseUTCDate(longest.startDate))} –{' '}
+                {formatUTCMonthDayYear(parseUTCDate(longest.endDate))}
               </span>
             </div>
           </div>
@@ -69,7 +69,7 @@ export default function BreakdownStreakCard({ streaks }: BreakdownStreakCardProp
             <div key={date} className="streak-day">
               <div className="streak-day-dot" />
               {i < longest.dates.length - 1 && <div className="streak-day-line" />}
-              <span className="streak-day-date">{format(new Date(date), 'MMM dd')}</span>
+              <span className="streak-day-date">{formatUTCMonthDay(parseUTCDate(date))}</span>
             </div>
           ))}
         </div>
@@ -82,8 +82,8 @@ export default function BreakdownStreakCard({ streaks }: BreakdownStreakCardProp
           {streaks.map((streak, i) => (
             <div key={i} className="streak-item">
               <span className="streak-item-dates">
-                {format(new Date(streak.startDate), 'MMM dd')} –{' '}
-                {format(new Date(streak.endDate), 'MMM dd')}
+                {formatUTCMonthDay(parseUTCDate(streak.startDate))} –{' '}
+                {formatUTCMonthDay(parseUTCDate(streak.endDate))}
               </span>
               <span className="streak-item-days">{streak.days} days</span>
               <span className="streak-item-hours">{streak.totalBreakdownHours}h</span>

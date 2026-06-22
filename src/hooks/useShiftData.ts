@@ -87,7 +87,7 @@ export function useShiftData() {
 
     // Include/exclude invalid
     if (!filters.includeInvalid) {
-      result = result.filter((r) => r.isValid);
+      result = result.filter((r) => r.qualityStatus === 'Valid');
     }
 
     return result;

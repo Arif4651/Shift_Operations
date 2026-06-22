@@ -62,8 +62,8 @@ function tryParseDayDate(dateStr: string): Date | null {
     const d = parseInt(day, 10);
     const y = parseInt(year, 10);
     if (m < 1 || m > 12 || d < 1 || d > 31) return null;
-    const date = new Date(y, m - 1, d);
-    if (date.getMonth() !== m - 1) return null; // Catches invalid dates like Feb 30
+    const date = new Date(Date.UTC(y, m - 1, d));
+    if (date.getUTCMonth() !== m - 1) return null; // Catches invalid dates like Feb 30
     return date;
   }
 
@@ -75,8 +75,8 @@ function tryParseDayDate(dateStr: string): Date | null {
     const d = parseInt(day, 10);
     const y = parseInt(year, 10);
     if (m < 1 || m > 12 || d < 1 || d > 31) return null;
-    const date = new Date(y, m - 1, d);
-    if (date.getMonth() !== m - 1) return null;
+    const date = new Date(Date.UTC(y, m - 1, d));
+    if (date.getUTCMonth() !== m - 1) return null;
     return date;
   }
 

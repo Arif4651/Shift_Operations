@@ -1,18 +1,16 @@
 import { useMemo } from 'react';
 import {
-  ComposedChart,
+  BarChart,
   Bar,
   XAxis,
   YAxis,
   Tooltip,
-
   ResponsiveContainer,
   CartesianGrid,
-  Cell,
 } from 'recharts';
-import { format } from 'date-fns';
 import type { ShiftRecord } from '../types/shift';
 import { getCategoryColor } from '../utils/categoryConfig';
+import { formatUTCDate } from '../utils/dateUtils';
 
 interface ShiftTimelineChartProps {
   records: ShiftRecord[];
@@ -46,11 +44,11 @@ export default function ShiftTimelineChart({ records }: ShiftTimelineChartProps)
       // Handle overnight shifts
       const effectiveEnd = endHour <= startHour ? endHour + 24 : endHour;
 
-      const dateStr = format(r.parsedStart!, 'yyyy-MM-dd');
+      const dateStr = formatUTCDate(r.parsedStart!);
 
       return {
         date: dateStr,
-        displayDate: format(r.parsedStart!, 'MMM dd'),
+        displayDate: formatUTCDate(r.parsedStart!),
         reason: r.reason,
         startHour,
         endHour: effectiveEnd,
@@ -60,7 +58,19 @@ export default function ShiftTimelineChart({ records }: ShiftTimelineChartProps)
       };
     });
 
-    return entries.sort((a, b) => a.date.localeCompare(b.date) || a.startHour - b.startHour);
+    // Group by date & reason, and keep only the longest shift per reason per day
+    const grouped = new Map<string, TimelineEntry>();
+    for (const entry of entries) {
+      const key = `${entry.date}|${entry.reason}`;
+      const existing = grouped.get(key);
+      if (!existing || entry.duration > existing.duration) {
+        grouped.set(key, entry);
+      }
+    }
+
+    return Array.from(grouped.values()).sort(
+      (a, b) => a.date.localeCompare(b.date) || a.startHour - b.startHour
+    );
   }, [records]);
 
   // Get unique dates for X-axis grouping
@@ -69,12 +79,12 @@ export default function ShiftTimelineChart({ records }: ShiftTimelineChartProps)
     return dates;
   }, [timelineData]);
 
-  // Get unique reasons for the legend
+  // Get unique reasons for rendering bars
   const uniqueReasons = useMemo(() => {
     return [...new Set(timelineData.map((e) => e.reason))].sort();
   }, [timelineData]);
 
-  // Build data for the chart: one entry per date, with bar ranges per activity
+  // Build data for the chart: one entry per date, mapping reason to range tuple
   const chartData = useMemo(() => {
     return uniqueDates.map((date) => {
       const dateEntries = timelineData.filter((e) => e.date === date);
@@ -82,60 +92,69 @@ export default function ShiftTimelineChart({ records }: ShiftTimelineChartProps)
 
       const dataPoint: Record<string, unknown> = { date, displayDate };
 
-      // For each activity on this date, store the start/end range
-      dateEntries.forEach((entry, idx) => {
-        dataPoint[`range_${idx}`] = [entry.startHour, entry.endHour];
-        dataPoint[`reason_${idx}`] = entry.reason;
-        dataPoint[`color_${idx}`] = entry.color;
+      dateEntries.forEach((entry) => {
+        dataPoint[entry.reason] = [entry.startHour, entry.endHour];
       });
-      dataPoint['entryCount'] = dateEntries.length;
 
       return dataPoint;
     });
   }, [uniqueDates, timelineData]);
 
-  // Determine max entries per date for bar slots
-  const maxEntries = useMemo(() => {
-    return Math.max(...chartData.map((d) => d.entryCount as number), 0);
-  }, [chartData]);
-
-  // Y-axis tick formatter
-  const formatHour = (hour: number) => {
-    if (hour >= 24) hour -= 24;
-    const h = Math.floor(hour);
-    const suffix = h >= 12 ? 'PM' : 'AM';
-    const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
-    return `${h12} ${suffix}`;
-  };
-
   // Custom tooltip
-  const CustomTooltip = ({ active, payload }: { active?: boolean; payload?: Array<{ payload: Record<string, unknown>; dataKey: string }> }) => {
+  const CustomTooltip = ({
+    active,
+    payload,
+  }: {
+    active?: boolean;
+    payload?: Array<{
+      name: string;
+      value: [number, number];
+      color: string;
+      payload: { displayDate: string };
+    }>;
+  }) => {
     if (!active || !payload || payload.length === 0) return null;
     const data = payload[0].payload;
 
-    const entries: { reason: string; start: number; end: number; color: string }[] = [];
-    for (let i = 0; i < (data.entryCount as number); i++) {
-      const range = data[`range_${i}`] as [number, number] | undefined;
-      if (range) {
-        entries.push({
-          reason: data[`reason_${i}`] as string,
-          start: range[0],
-          end: range[1],
-          color: data[`color_${i}`] as string,
-        });
-      }
-    }
+    // Filter, calculate duration, and sort alphabetically
+    const items = payload
+      .filter((p) => p.value && Array.isArray(p.value))
+      .map((p) => {
+        const duration = p.value[1] - p.value[0];
+        return {
+          name: p.name,
+          color: p.color,
+          duration,
+        };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
 
     return (
-      <div className="chart-tooltip">
-        <p className="tooltip-date">{data.displayDate as string}</p>
-        {entries.map((entry, i) => (
-          <div key={i} className="tooltip-row">
-            <span className="tooltip-dot" style={{ backgroundColor: entry.color }} />
-            <span className="tooltip-reason">{entry.reason}</span>
-            <span className="tooltip-time">
-              {formatHour(entry.start)} – {formatHour(entry.end)}
-            </span>
+      <div style={{
+        backgroundColor: '#ffffff',
+        border: '1px solid #d1d5db',
+        borderRadius: '4px',
+        padding: '10px 14px',
+        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+        fontFamily: 'sans-serif',
+        fontSize: '13px',
+        lineHeight: '1.5',
+      }}>
+        <p style={{
+          margin: '0 0 6px 0',
+          fontWeight: 'bold',
+          color: '#111827',
+        }}>
+          Date: {data.displayDate}
+        </p>
+        {items.map((item, i) => (
+          <div key={i} style={{
+            color: item.color,
+            fontWeight: 500,
+            margin: '2px 0',
+            whiteSpace: 'nowrap',
+          }}>
+            {item.name} : {item.duration.toFixed(2)} h duration
           </div>
         ))}
       </div>
@@ -153,13 +172,13 @@ export default function ShiftTimelineChart({ records }: ShiftTimelineChartProps)
 
   return (
     <div className="chart-card chart-card-full">
-      <h3 className="chart-title">Shift Activity Timeline</h3>
+      <h3 className="chart-title">Shift timeline</h3>
       <p className="chart-description">
-        Activity distribution across time of day. Each bar represents an activity's start and end time.
+        Each bar shows the longest shift per reason per day, positioned by time-of-day (UTC). For days with multiple shifts of the same reason, only the longest is shown here -- see the stacked daily chart above for total hours.
       </p>
       <div className="chart-container" style={{ height: 420 }}>
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 60 }}>
+          <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 60 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
             <XAxis
               dataKey="displayDate"
@@ -173,12 +192,11 @@ export default function ShiftTimelineChart({ records }: ShiftTimelineChartProps)
             <YAxis
               domain={[0, 24]}
               ticks={[0, 3, 6, 9, 12, 15, 18, 21, 24]}
-              tickFormatter={formatHour}
               tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
               axisLine={{ stroke: 'rgba(255,255,255,0.1)' }}
               tickLine={{ stroke: 'rgba(255,255,255,0.1)' }}
               label={{
-                value: 'Time (0 – 24 hrs)',
+                value: 'Time of day (UTC hr)',
                 angle: -90,
                 position: 'insideLeft',
                 fill: 'var(--text-secondary)',
@@ -186,27 +204,19 @@ export default function ShiftTimelineChart({ records }: ShiftTimelineChartProps)
                 dx: -10,
               }}
             />
-            <Tooltip content={<CustomTooltip />} />
-            {/* Render bars for each activity slot */}
-            {Array.from({ length: maxEntries }, (_, i) => (
+            <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255, 255, 255, 0.9)' }} />
+            {uniqueReasons.map((reason) => (
               <Bar
-                key={`bar-${i}`}
-                dataKey={`range_${i}`}
-                barSize={Math.max(6, 40 / maxEntries)}
+                key={reason}
+                dataKey={reason}
+                fill={getCategoryColor(reason)}
+                barSize={10}
                 radius={[3, 3, 3, 3]}
                 isAnimationActive={true}
                 animationDuration={800}
-              >
-                {chartData.map((entry, index) => (
-                  <Cell
-                    key={`cell-${index}`}
-                    fill={(entry[`color_${i}`] as string) || 'transparent'}
-                    fillOpacity={entry[`range_${i}`] ? 0.85 : 0}
-                  />
-                ))}
-              </Bar>
+              />
             ))}
-          </ComposedChart>
+          </BarChart>
         </ResponsiveContainer>
       </div>
       {/* Custom Legend */}

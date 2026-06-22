@@ -114,7 +114,7 @@ export default function DailyHoursChart({ data }: DailyHoursChartProps) {
                 fontSize: 12,
               }}
             />
-            <Tooltip content={<CustomTooltip />} />
+            <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255, 255, 255, 0.9)' }} />
             <Legend
               wrapperStyle={{ paddingTop: '10px', fontSize: '11px' }}
               formatter={(value: string) => (
